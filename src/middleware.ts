@@ -35,6 +35,15 @@ export async function middleware(request: NextRequest) {
   } = await supabase.auth.getUser();
 
   const { pathname } = request.nextUrl;
+
+  // Protect TMDB proxy routes so unauthenticated external callers cannot abuse quota
+  if (pathname.startsWith("/api/tmdb/")) {
+    if (!user) {
+      return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+    }
+    return supabaseResponse;
+  }
+
   const isPublicRoute =
     pathname.startsWith("/login") ||
     pathname.startsWith("/auth/") ||

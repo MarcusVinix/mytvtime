@@ -238,3 +238,43 @@ export interface TmdbPersonDetail {
     cast?: TmdbPersonCredit[];
   };
 }
+
+export interface UserProfile {
+  id: string;
+  username: string;
+  display_name: string;
+  bio: string | null;
+  avatar_color: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export type FriendshipStatus = "pending" | "accepted";
+
+export interface Friendship {
+  id: string;
+  requester_id: string;
+  addressee_id: string;
+  status: FriendshipStatus;
+  created_at: string;
+  updated_at: string;
+  requester?: UserProfile;
+  addressee?: UserProfile;
+}
+
+export type CommentMediaType = "tv" | "movie" | "episode";
+
+export interface MediaComment {
+  id: string;
+  user_id: string;
+  media_type: CommentMediaType;
+  tmdb_id: number;
+  season_number: number | null;
+  episode_number: number | null;
+  content: string;
+  is_spoiler: boolean;
+  created_at: string;
+  updated_at: string;
+  profile?: UserProfile;
+  comment_likes?: { user_id: string }[];
+}

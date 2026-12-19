@@ -143,3 +143,49 @@ drop policy if exists "Users manage own push subscriptions" on public.push_subsc
 create policy "Users manage own push subscriptions"
   on public.push_subscriptions for all
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+-- 6. Fase 4: Perfis Públicos, Amigos (Mútuos) e Comentários
+-- (Ver supabase/migration_v4_security_social.sql para versão incremental completa)
+create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  username text not null unique check (username ~ '^[a-z0-9_]{3,24}$'),
+  display_name text not null check (char_length(trim(display_name)) between 1 and 50),
+  bio text check (bio is null or char_length(bio) <= 200),
+  avatar_color text not null default '#F5C518',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.friendships (
+  id uuid primary key default gen_random_uuid(),
+  requester_id uuid not null references public.profiles(id) on delete cascade,
+  addressee_id uuid not null references public.profiles(id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'accepted')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (requester_id <> addressee_id)
+);
+
+create unique index if not exists idx_friendships_pair_unique
+  on public.friendships (least(requester_id, addressee_id), greatest(requester_id, addressee_id));
+
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  media_type text not null check (media_type in ('tv', 'movie', 'episode')),
+  tmdb_id integer not null,
+  season_number integer,
+  episode_number integer,
+  content text not null check (char_length(trim(content)) between 1 and 1000),
+  is_spoiler boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.comment_likes (
+  id uuid primary key default gen_random_uuid(),
+  comment_id uuid not null references public.comments(id) on delete cascade,
+  user_id uuid not null references public.profiles(id) on delete cascade,
+  created_at timestamptz not null default now(),
+  unique (comment_id, user_id)
+);

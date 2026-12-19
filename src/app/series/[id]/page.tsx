@@ -21,6 +21,7 @@ import { AppShell } from "@/components/AppShell";
 import { AddToListButton } from "@/components/AddToListModal";
 import { CastSection, RecommendationsSection, TrailerButton } from "@/components/MediaExtras";
 import { EpisodeReviewButton, MediaReviewCard } from "@/components/ReviewControls";
+import { CommentsSection, EpisodeCommentsButton } from "@/components/CommentsSection";
 import {
   useMarkEpisodesUpTo,
   useRemoveShow,
@@ -216,6 +217,13 @@ function SeasonAccordion({
                   </div>
 
                   <div className="flex shrink-0 items-center gap-2">
+                    <EpisodeCommentsButton
+                      tmdbShowId={tmdbShowId}
+                      seasonNumber={seasonNumber}
+                      episodeNumber={ep.episode_number}
+                      episodeLabel={`${formatEpisodeCode(ep.season_number, ep.episode_number)} · ${ep.name}`}
+                    />
+
                     {watched && (
                       <EpisodeReviewButton
                         episodeLabel={`${formatEpisodeCode(ep.season_number, ep.episode_number)} · ${ep.name}`}
@@ -544,6 +552,12 @@ export default function ShowDetailPage({
               ))}
             </div>
           </section>
+
+          <CommentsSection
+            mediaType="tv"
+            tmdbId={show.id}
+            title="Comentários sobre a Série"
+          />
 
           <RecommendationsSection items={show.recommendations?.results} type="tv" />
         </div>

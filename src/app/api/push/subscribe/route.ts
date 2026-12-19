@@ -16,7 +16,12 @@ export async function POST(request: NextRequest) {
     keys?: { p256dh?: string; auth?: string };
   };
 
-  if (!body.endpoint || !body.keys?.p256dh || !body.keys?.auth) {
+  if (
+    !body.endpoint ||
+    !body.endpoint.startsWith("https://") ||
+    !body.keys?.p256dh ||
+    !body.keys?.auth
+  ) {
     return NextResponse.json({ error: "Assinatura inválida" }, { status: 400 });
   }
 

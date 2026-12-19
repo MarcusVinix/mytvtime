@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Calendar, Compass, Film, ListVideo, Tv, User } from "lucide-react";
+import { Calendar, Compass, Film, ListVideo, Tv, User, Users } from "lucide-react";
 import { SetupBanner } from "./SetupBanner";
 import { ReleaseNotifications } from "./ReleaseNotifications";
 
@@ -10,6 +10,7 @@ const DESKTOP_NAV = [
   { href: "/series", label: "Séries", icon: Tv },
   { href: "/filmes", label: "Filmes", icon: Film },
   { href: "/calendario", label: "Calendário", icon: Calendar },
+  { href: "/amigos", label: "Amigos", icon: Users },
   { href: "/listas", label: "Listas", icon: ListVideo },
   { href: "/explorar", label: "Explorar", icon: Compass },
   { href: "/perfil", label: "Perfil", icon: User },
@@ -84,8 +85,19 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         <div className="flex items-center gap-2">
           <Link
+            href="/amigos"
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors ${
+              pathname.startsWith("/amigos")
+                ? "bg-[#F5C518] text-[#0E0F12]"
+                : "border border-[#262A34] bg-[#16181D] text-zinc-300"
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" />
+            Amigos
+          </Link>
+          <Link
             href="/listas"
-            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold transition-colors ${
+            className={`inline-flex items-center gap-1.5 rounded-xl px-2.5 py-1.5 text-xs font-semibold transition-colors ${
               pathname.startsWith("/listas")
                 ? "bg-[#F5C518] text-[#0E0F12]"
                 : "border border-[#262A34] bg-[#16181D] text-zinc-300"

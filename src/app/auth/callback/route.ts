@@ -10,7 +10,10 @@ export async function GET(request: Request) {
     const supabase = await createClient();
     const { error } = await supabase.auth.exchangeCodeForSession(code);
     if (!error) {
-      const safeNext = next.startsWith("/") ? next : "/series";
+      const safeNext =
+        next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\")
+          ? next
+          : "/series";
       return NextResponse.redirect(`${origin}${safeNext}`);
     }
   }

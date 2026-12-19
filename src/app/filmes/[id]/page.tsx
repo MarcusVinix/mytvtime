@@ -17,6 +17,7 @@ import { AppShell } from "@/components/AppShell";
 import { AddToListButton } from "@/components/AddToListModal";
 import { CastSection, RecommendationsSection, TrailerButton } from "@/components/MediaExtras";
 import { MediaReviewCard } from "@/components/ReviewControls";
+import { CommentsSection } from "@/components/CommentsSection";
 import {
   useRemoveMovie,
   useUpdateMovieMeta,
@@ -239,6 +240,11 @@ export default function MovieDetailPage({
         )}
 
         <CastSection cast={movie.credits?.cast} />
+        <CommentsSection
+          mediaType="movie"
+          tmdbId={movie.id}
+          title="Comentários sobre o Filme"
+        />
         <RecommendationsSection items={movie.recommendations?.results} type="movie" />
       </div>
       )}
