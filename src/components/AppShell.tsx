@@ -38,7 +38,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </div>
             <div>
               <span className="text-lg font-extrabold tracking-tight text-white">
-                My<span className="text-[#F5C518]">TVTime</span>
+                Watch<span className="text-[#F5C518]">ly</span>
               </span>
               <p className="text-[11px] text-zinc-400">Suas séries & filmes</p>
             </div>
@@ -67,8 +67,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           })}
         </nav>
 
-        <div className="border-t border-[#232630] px-5 py-4 text-xs text-zinc-500">
-          Catálogo via TMDB
+        <div className="space-y-2 border-t border-[#232630] px-5 py-4 text-[11px] text-zinc-500">
+          <div className="flex flex-wrap gap-x-3 gap-y-1">
+            <Link href="/privacidade" className="hover:text-[#F5C518]">
+              Privacidade
+            </Link>
+            <Link href="/termos" className="hover:text-[#F5C518]">
+              Termos
+            </Link>
+            <Link href="/excluir-conta" className="hover:text-red-400">
+              Excluir conta
+            </Link>
+          </div>
+          <p className="leading-snug text-zinc-600">
+            Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.
+          </p>
         </div>
       </aside>
 
@@ -79,7 +92,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             <Tv className="h-4 w-4" strokeWidth={2.5} />
           </div>
           <span className="text-base font-extrabold tracking-tight text-white">
-            My<span className="text-[#F5C518]">TVTime</span>
+            Watch<span className="text-[#F5C518]">ly</span>
           </span>
         </Link>
 

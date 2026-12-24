@@ -16,7 +16,7 @@ export async function GET(request: NextRequest) {
   const serviceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const vapidPublic = process.env.NEXT_PUBLIC_VAPID_PUBLIC_KEY;
   const vapidPrivate = process.env.VAPID_PRIVATE_KEY;
-  const vapidSubject = process.env.VAPID_SUBJECT || "mailto:admin@mytvtime.app";
+  const vapidSubject = process.env.VAPID_SUBJECT || "mailto:admin@watchly.app";
 
   if (!supabaseUrl || !serviceRoleKey || !vapidPublic || !vapidPrivate) {
     return NextResponse.json(

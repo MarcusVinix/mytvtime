@@ -278,3 +278,18 @@ export interface MediaComment {
   profile?: UserProfile;
   comment_likes?: { user_id: string }[];
 }
+
+export type ReportReason =
+  | "spam"
+  | "harassment"
+  | "hate_speech"
+  | "spoiler_abuse"
+  | "other";
+
+export interface UserBlock {
+  id: string;
+  blocker_id: string;
+  blocked_id: string;
+  created_at: string;
+  blocked?: UserProfile;
+}

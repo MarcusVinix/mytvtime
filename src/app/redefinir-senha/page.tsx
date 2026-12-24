@@ -58,7 +58,7 @@ export default function RedefinirSenhaPage() {
           </div>
           <h1 className="text-xl font-extrabold text-white">Redefinir senha</h1>
           <p className="mt-1 text-sm text-zinc-400">
-            Escolha uma nova senha para sua conta MyTVTime
+            Escolha uma nova senha para sua conta Watchly
           </p>
         </div>
 

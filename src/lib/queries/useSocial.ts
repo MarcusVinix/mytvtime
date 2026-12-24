@@ -7,6 +7,8 @@ import type {
   CommentMediaType,
   Friendship,
   MediaComment,
+  ReportReason,
+  UserBlock,
   UserMovie,
   UserProfile,
   UserShow,
@@ -16,6 +18,7 @@ import type {
 export const SOCIAL_KEYS = {
   myProfile: ["social", "myProfile"] as const,
   friendships: ["social", "friendships"] as const,
+  blocks: ["social", "blocks"] as const,
   searchProfiles: (q: string) => ["social", "search", q] as const,
   profile: (id: string) => ["social", "profile", id] as const,
   friendLibrary: (id: string) => ["social", "friendLibrary", id] as const,
@@ -608,6 +611,127 @@ export function useToggleCommentLike() {
           vars.episodeNumber
         ),
       });
+    },
+  });
+}
+
+export function useBlockedUsers() {
+  const supabase = createClient();
+  return useQuery({
+    queryKey: SOCIAL_KEYS.blocks,
+    staleTime: CLIENT_CACHE_MS.library,
+    queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [] as UserBlock[];
+
+      const { data, error } = await supabase
+        .from("user_blocks")
+        .select("*, blocked:profiles!user_blocks_blocked_id_fkey(*)")
+        .eq("blocker_id", user.id)
+        .order("created_at", { ascending: false });
+
+      if (error) throw error;
+      return (data || []) as UserBlock[];
+    },
+  });
+}
+
+export function useBlockUser() {
+  const supabase = createClient();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (blockedId: string) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+      if (user.id === blockedId) throw new Error("Você não pode bloquear a si mesmo.");
+
+      const { error } = await supabase.from("user_blocks").upsert(
+        {
+          blocker_id: user.id,
+          blocked_id: blockedId,
+        },
+        { onConflict: "blocker_id,blocked_id" }
+      );
+      if (error) throw error;
+
+      // Also remove any friendship or pending request between the two users
+      await supabase
+        .from("friendships")
+        .delete()
+        .or(
+          `and(requester_id.eq.${user.id},addressee_id.eq.${blockedId}),and(requester_id.eq.${blockedId},addressee_id.eq.${user.id})`
+        );
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: SOCIAL_KEYS.blocks });
+      queryClient.invalidateQueries({ queryKey: SOCIAL_KEYS.friendships });
+      queryClient.invalidateQueries({ queryKey: ["social", "feed"] });
+    },
+  });
+}
+
+export function useUnblockUser() {
+  const supabase = createClient();
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: async (blockedId: string) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+
+      const { error } = await supabase
+        .from("user_blocks")
+        .delete()
+        .eq("blocker_id", user.id)
+        .eq("blocked_id", blockedId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: SOCIAL_KEYS.blocks });
+      queryClient.invalidateQueries({ queryKey: ["social", "feed"] });
+    },
+  });
+}
+
+export function useReportContent() {
+  const supabase = createClient();
+
+  return useMutation({
+    mutationFn: async ({
+      targetType,
+      targetCommentId = null,
+      targetUserId = null,
+      reason,
+      details = null,
+    }: {
+      targetType: "comment" | "user";
+      targetCommentId?: string | null;
+      targetUserId?: string | null;
+      reason: ReportReason;
+      details?: string | null;
+    }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+
+      const { error } = await supabase.from("content_reports").insert({
+        reporter_id: user.id,
+        target_type: targetType,
+        target_comment_id: targetCommentId,
+        target_user_id: targetUserId,
+        reason,
+        details: details?.trim().slice(0, 500) || null,
+        status: "open",
+      });
+      if (error) throw error;
     },
   });
 }

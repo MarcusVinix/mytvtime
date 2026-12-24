@@ -22,6 +22,7 @@ import { AppShell } from "@/components/AppShell";
 import { useCurrentUser } from "@/lib/queries/useLibrary";
 import {
   useAcceptFriendRequest,
+  useBlockedUsers,
   useDeleteFriendship,
   useFriendsActivityFeed,
   useFriendships,
@@ -68,8 +69,14 @@ export default function AmigosPage() {
   const { data: user } = useCurrentUser();
   const { data: myProfile } = useMyProfile();
   const { data: friendships = [], isLoading: loadingFriends } = useFriendships();
+  const { data: blockedUsers = [] } = useBlockedUsers();
   const { data: searchResults = [], isLoading: loadingSearch } =
     useSearchProfiles(debouncedSearch);
+
+  const blockedIdSet = useMemo(
+    () => new Set(blockedUsers.map((b) => b.blocked_id)),
+    [blockedUsers]
+  );
 
   const sendRequest = useSendFriendRequest();
   const acceptRequest = useAcceptFriendRequest();
@@ -128,7 +135,11 @@ export default function AmigosPage() {
     [acceptedFriends]
   );
 
-  const { data: feed = [], isLoading: loadingFeed } = useFriendsActivityFeed(friendIds);
+  const { data: rawFeed = [], isLoading: loadingFeed } = useFriendsActivityFeed(friendIds);
+  const feed = useMemo(
+    () => rawFeed.filter((item) => !blockedIdSet.has(item.userId)),
+    [rawFeed, blockedIdSet]
+  );
 
   async function handleSendRequest(targetId: string) {
     setFeedback(null);
@@ -512,7 +523,7 @@ export default function AmigosPage() {
 
           {debouncedSearch.length < 2 ? (
             <div className="rounded-3xl border border-[#232630] bg-[#16181D] px-6 py-12 text-center text-sm text-zinc-400">
-              Digite o nome ou <strong>@usuário</strong> de quem você quer adicionar no MyTVTime.
+              Digite o nome ou <strong>@usuário</strong> de quem você quer adicionar no Watchly.
             </div>
           ) : loadingSearch ? (
             <div className="flex items-center justify-center py-12 text-zinc-400">
@@ -526,7 +537,7 @@ export default function AmigosPage() {
           ) : (
             <div className="grid gap-3 sm:grid-cols-2">
               {searchResults
-                .filter((p) => p.id !== user?.id)
+                .filter((p) => p.id !== user?.id && !blockedIdSet.has(p.id))
                 .map((profile) => {
                   const existing = friendshipByUserId.get(profile.id);
                   const isAccepted = existing?.status === "accepted";

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { KeyRound, Loader2, Mail, Sparkles, Tv } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
@@ -15,6 +16,7 @@ export default function LoginPage() {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
@@ -62,6 +64,11 @@ export default function LoginPage() {
           "E-mail de recuperação enviado! Clique no link recebido para definir sua nova senha."
         );
       } else {
+        if (!acceptedTerms) {
+          throw new Error(
+            "Você precisa aceitar os Termos de Uso e a Política de Privacidade para criar uma conta."
+          );
+        }
         const { error: signUpError } = await supabase.auth.signUp({
           email,
           password,
@@ -93,7 +100,7 @@ export default function LoginPage() {
               <Tv className="h-8 w-8" strokeWidth={2.5} />
             </div>
             <h1 className="text-2xl font-extrabold tracking-tight text-white">
-              My<span className="text-[#F5C518]">TVTime</span>
+              Watch<span className="text-[#F5C518]">ly</span>
             </h1>
             <p className="mt-1 text-sm text-zinc-400">
               Acompanhe suas séries, filmes e próximos lançamentos
@@ -190,6 +197,31 @@ export default function LoginPage() {
               </div>
             )}
 
+            {mode === "signup" && (
+              <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-[#2A2E3A] bg-[#0E0F12] px-3.5 py-2.5 text-xs text-zinc-300">
+                <input
+                  type="checkbox"
+                  checked={acceptedTerms}
+                  onChange={(e) => setAcceptedTerms(e.target.checked)}
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-[#F5C518]"
+                />
+                <span>
+                  Li e aceito os{" "}
+                  <Link href="/termos" className="font-semibold text-[#F5C518] hover:underline">
+                    Termos de Uso
+                  </Link>{" "}
+                  e a{" "}
+                  <Link
+                    href="/privacidade"
+                    className="font-semibold text-[#F5C518] hover:underline"
+                  >
+                    Política de Privacidade
+                  </Link>
+                  .
+                </span>
+              </label>
+            )}
+
             {error && (
               <div className="rounded-xl border border-red-500/40 bg-red-500/10 px-4 py-3 text-xs text-red-300">
                 {error}
@@ -204,12 +236,12 @@ export default function LoginPage() {
 
             <button
               type="submit"
-              disabled={loading}
+              disabled={loading || (mode === "signup" && !acceptedTerms)}
               className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#F5C518] py-3 text-sm font-bold text-[#0E0F12] transition-colors hover:bg-[#FFD338] disabled:opacity-60"
             >
               {loading && <Loader2 className="h-4 w-4 animate-spin" />}
               {mode === "login"
-                ? "Entrar no MyTVTime"
+                ? "Entrar no Watchly"
                 : mode === "magic"
                 ? "Enviar Link Mágico por e-mail"
                 : mode === "reset"
@@ -227,6 +259,23 @@ export default function LoginPage() {
               </button>
             )}
           </form>
+        </div>
+
+        <div className="mt-5 space-y-2 text-center text-[11px] text-zinc-500">
+          <div className="flex items-center justify-center gap-4">
+            <Link href="/privacidade" className="hover:text-[#F5C518]">
+              Privacidade
+            </Link>
+            <Link href="/termos" className="hover:text-[#F5C518]">
+              Termos de Uso
+            </Link>
+            <Link href="/excluir-conta" className="hover:text-zinc-300">
+              Excluir conta
+            </Link>
+          </div>
+          <p className="text-zinc-600">
+            Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.
+          </p>
         </div>
       </div>
     </div>

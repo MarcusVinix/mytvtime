@@ -48,6 +48,10 @@ export async function middleware(request: NextRequest) {
     pathname.startsWith("/login") ||
     pathname.startsWith("/auth/") ||
     pathname.startsWith("/redefinir-senha") ||
+    pathname === "/privacidade" ||
+    pathname === "/termos" ||
+    pathname === "/excluir-conta" ||
+    pathname.startsWith("/.well-known/") ||
     pathname.startsWith("/api/") ||
     pathname.startsWith("/_next/") ||
     pathname === "/manifest.json" ||

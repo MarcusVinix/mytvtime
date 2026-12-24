@@ -3,14 +3,14 @@ import "./globals.css";
 import { Providers } from "@/components/Providers";
 
 export const metadata: Metadata = {
-  title: "MyTVTime — Séries, Filmes e Lançamentos",
+  title: "Watchly — Séries, Doramas, Filmes e Lançamentos",
   description:
     "Acompanhe suas séries, filmes, próximos episódios e datas de lançamento em um só lugar.",
   manifest: "/manifest.json",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "MyTVTime",
+    title: "Watchly",
   },
   icons: {
     icon: [

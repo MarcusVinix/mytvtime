@@ -4,7 +4,9 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import {
   AlertTriangle,
+  Ban,
   Eye,
+  Flag,
   Heart,
   Loader2,
   MessageCircle,
@@ -16,11 +18,14 @@ import {
 import { useCurrentUser } from "@/lib/queries/useLibrary";
 import {
   useAddComment,
+  useBlockedUsers,
+  useBlockUser,
   useComments,
   useDeleteComment,
   useFriendships,
   useToggleCommentLike,
 } from "@/lib/queries/useSocial";
+import { ReportModal } from "@/components/ReportModal";
 import type { CommentMediaType } from "@/types";
 
 function getInitials(name?: string | null): string {
@@ -69,9 +74,15 @@ export function CommentsSection({
   const [filter, setFilter] = useState<"all" | "friends">("all");
   const [revealedSpoilers, setRevealedSpoilers] = useState<Set<string>>(() => new Set());
   const [error, setError] = useState<string | null>(null);
+  const [reportTarget, setReportTarget] = useState<{
+    commentId: string;
+    userId: string;
+    label: string;
+  } | null>(null);
 
   const { data: user } = useCurrentUser();
   const { data: friendships = [] } = useFriendships();
+  const { data: blockedUsers = [] } = useBlockedUsers();
   const { data: comments = [], isLoading } = useComments(
     mediaType,
     tmdbId,
@@ -82,6 +93,12 @@ export function CommentsSection({
   const addComment = useAddComment();
   const deleteComment = useDeleteComment();
   const toggleLike = useToggleCommentLike();
+  const blockUser = useBlockUser();
+
+  const blockedIdSet = useMemo(
+    () => new Set(blockedUsers.map((b) => b.blocked_id)),
+    [blockedUsers]
+  );
 
   const friendIdSet = useMemo(() => {
     const set = new Set<string>();
@@ -95,9 +112,10 @@ export function CommentsSection({
   }, [friendships, user]);
 
   const visibleComments = useMemo(() => {
-    if (filter === "all") return comments;
-    return comments.filter((c) => friendIdSet.has(c.user_id));
-  }, [comments, filter, friendIdSet]);
+    const unblocked = comments.filter((c) => !blockedIdSet.has(c.user_id));
+    if (filter === "all") return unblocked;
+    return unblocked.filter((c) => friendIdSet.has(c.user_id));
+  }, [comments, filter, friendIdSet, blockedIdSet]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -266,7 +284,7 @@ export function CommentsSection({
                         Spoiler
                       </span>
                     )}
-                    {isOwn && (
+                    {isOwn ? (
                       <button
                         type="button"
                         onClick={() =>
@@ -283,7 +301,41 @@ export function CommentsSection({
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </button>
-                    )}
+                    ) : user ? (
+                      <>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setReportTarget({
+                              commentId: comment.id,
+                              userId: comment.user_id,
+                              label: `Comentário de @${author?.username || "user"}`,
+                            })
+                          }
+                          title="Denunciar comentário"
+                          className="rounded-lg p-1 text-zinc-500 hover:bg-amber-500/10 hover:text-amber-300"
+                        >
+                          <Flag className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={blockUser.isPending}
+                          onClick={() => {
+                            if (
+                              confirm(
+                                `Bloquear ${author?.display_name || "este usuário"}? Os comentários e atividades dele deixarão de aparecer para você.`
+                              )
+                            ) {
+                              blockUser.mutate(comment.user_id);
+                            }
+                          }}
+                          title="Bloquear usuário"
+                          className="rounded-lg p-1 text-zinc-500 hover:bg-red-500/10 hover:text-red-400"
+                        >
+                          <Ban className="h-3.5 w-3.5" />
+                        </button>
+                      </>
+                    ) : null}
                   </div>
                 </div>
 
@@ -333,6 +385,15 @@ export function CommentsSection({
           })}
         </div>
       )}
+
+      <ReportModal
+        open={Boolean(reportTarget)}
+        onClose={() => setReportTarget(null)}
+        targetType="comment"
+        targetCommentId={reportTarget?.commentId}
+        targetUserId={reportTarget?.userId}
+        targetLabel={reportTarget?.label || ""}
+      />
     </section>
   );
 }

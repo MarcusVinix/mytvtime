@@ -32,7 +32,7 @@ export function SetupBanner() {
               Configuração pendente no arquivo .env.local
             </h2>
             <p className="mt-1 text-zinc-300">
-              Para o MyTVTime buscar o catálogo e salvar seu progresso na nuvem, preencha as
+              Para o Watchly buscar o catálogo e salvar seu progresso na nuvem, preencha as
               chaves gratuitas abaixo no arquivo{" "}
               <code className="rounded bg-black/50 px-1.5 py-0.5 text-[#F5C518]">.env.local</code>{" "}
               e reinicie o servidor:

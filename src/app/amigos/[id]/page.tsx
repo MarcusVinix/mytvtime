@@ -1,17 +1,20 @@
 "use client";
 
-import { use, useMemo } from "react";
+import { use, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   Award,
+  Ban,
   Check,
   Clock,
   Film,
+  Flag,
   Heart,
   Loader2,
   Lock,
+  ShieldCheck,
   Sparkles,
   Tv,
   UserCheck,
@@ -20,13 +23,17 @@ import {
 } from "lucide-react";
 import { AppShell } from "@/components/AppShell";
 import { MediaCard } from "@/components/MediaCard";
+import { ReportModal } from "@/components/ReportModal";
 import { useCurrentUser, useUserShows } from "@/lib/queries/useLibrary";
 import {
   useAcceptFriendRequest,
+  useBlockedUsers,
+  useBlockUser,
   useDeleteFriendship,
   useFriendProfileAndLibrary,
   useFriendships,
   useSendFriendRequest,
+  useUnblockUser,
 } from "@/lib/queries/useSocial";
 import { computeUserBadges } from "@/lib/badges";
 import { formatWatchTime } from "@/lib/dates";
@@ -48,17 +55,25 @@ export default function AmigoProfilePage({
 }) {
   const { id } = use(params);
   const router = useRouter();
+  const [reportOpen, setReportOpen] = useState(false);
 
   const { data: currentUser } = useCurrentUser();
   const { data: myShows = [] } = useUserShows();
   const { data: friendships = [] } = useFriendships();
+  const { data: blockedUsers = [] } = useBlockedUsers();
   const { profileQuery, libraryQuery } = useFriendProfileAndLibrary(id);
 
   const sendRequest = useSendFriendRequest();
   const acceptRequest = useAcceptFriendRequest();
   const deleteFriendship = useDeleteFriendship();
+  const blockUser = useBlockUser();
+  const unblockUser = useUnblockUser();
 
   const isSelf = currentUser?.id === id;
+  const isBlocked = useMemo(
+    () => blockedUsers.some((b) => b.blocked_id === id),
+    [blockedUsers, id]
+  );
 
   const relation = useMemo(() => {
     if (!currentUser || isSelf) return null;
@@ -158,60 +173,121 @@ export default function AmigoProfilePage({
 
             {!isSelf && (
               <div className="flex flex-wrap gap-2">
-                {relation?.status === "accepted" ? (
-                  <>
-                    <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300">
-                      <UserCheck className="h-4 w-4" />
-                      Amigos
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        if (confirm(`Remover ${profile.display_name} dos amigos?`)) {
-                          deleteFriendship.mutate(relation.id);
-                        }
-                      }}
-                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20"
-                    >
-                      <UserMinus className="h-4 w-4" />
-                      Desfazer
-                    </button>
-                  </>
-                ) : relation?.status === "pending" &&
-                  relation.requester_id === currentUser?.id ? (
+                {isBlocked ? (
                   <button
                     type="button"
-                    onClick={() => deleteFriendship.mutate(relation.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl border border-[#2E3340] px-4 py-2 text-xs font-semibold text-zinc-300 hover:text-red-300"
+                    disabled={unblockUser.isPending}
+                    onClick={() => unblockUser.mutate(profile.id)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
                   >
-                    <Clock className="h-4 w-4" />
-                    Pedido enviado (Cancelar)
-                  </button>
-                ) : relation?.status === "pending" ? (
-                  <button
-                    type="button"
-                    onClick={() => acceptRequest.mutate(relation.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C518] px-4 py-2 text-xs font-bold text-[#0E0F12] hover:bg-[#FFD338]"
-                  >
-                    <Check className="h-4 w-4" strokeWidth={3} />
-                    Aceitar solicitação
+                    <ShieldCheck className="h-4 w-4" />
+                    Desbloquear
                   </button>
                 ) : (
-                  <button
-                    type="button"
-                    disabled={sendRequest.isPending}
-                    onClick={() => sendRequest.mutate(profile.id)}
-                    className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C518] px-4 py-2.5 text-sm font-bold text-[#0E0F12] hover:bg-[#FFD338]"
-                  >
-                    <UserPlus className="h-4 w-4" />
-                    Adicionar amigo
-                  </button>
+                  <>
+                    {relation?.status === "accepted" ? (
+                      <>
+                        <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/15 px-4 py-2 text-xs font-bold text-emerald-300">
+                          <UserCheck className="h-4 w-4" />
+                          Amigos
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (confirm(`Remover ${profile.display_name} dos amigos?`)) {
+                              deleteFriendship.mutate(relation.id);
+                            }
+                          }}
+                          className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+                        >
+                          <UserMinus className="h-4 w-4" />
+                          Desfazer
+                        </button>
+                      </>
+                    ) : relation?.status === "pending" &&
+                      relation.requester_id === currentUser?.id ? (
+                      <button
+                        type="button"
+                        onClick={() => deleteFriendship.mutate(relation.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-[#2E3340] px-4 py-2 text-xs font-semibold text-zinc-300 hover:text-red-300"
+                      >
+                        <Clock className="h-4 w-4" />
+                        Pedido enviado (Cancelar)
+                      </button>
+                    ) : relation?.status === "pending" ? (
+                      <button
+                        type="button"
+                        onClick={() => acceptRequest.mutate(relation.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C518] px-4 py-2 text-xs font-bold text-[#0E0F12] hover:bg-[#FFD338]"
+                      >
+                        <Check className="h-4 w-4" strokeWidth={3} />
+                        Aceitar solicitação
+                      </button>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={sendRequest.isPending}
+                        onClick={() => sendRequest.mutate(profile.id)}
+                        className="inline-flex items-center gap-1.5 rounded-xl bg-[#F5C518] px-4 py-2.5 text-sm font-bold text-[#0E0F12] hover:bg-[#FFD338]"
+                      >
+                        <UserPlus className="h-4 w-4" />
+                        Adicionar amigo
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setReportOpen(true)}
+                      title="Denunciar usuário"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-[#2E3340] bg-[#0E0F12] px-3 py-2 text-xs font-semibold text-zinc-400 hover:border-amber-500/50 hover:text-amber-300"
+                    >
+                      <Flag className="h-3.5 w-3.5" />
+                      Denunciar
+                    </button>
+
+                    <button
+                      type="button"
+                      disabled={blockUser.isPending}
+                      onClick={() => {
+                        if (
+                          confirm(
+                            `Bloquear ${profile.display_name}? A amizade será desfeita e os comentários dele ficarão ocultos para você.`
+                          )
+                        ) {
+                          blockUser.mutate(profile.id);
+                        }
+                      }}
+                      title="Bloquear usuário"
+                      className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+                    >
+                      <Ban className="h-3.5 w-3.5" />
+                      Bloquear
+                    </button>
+                  </>
                 )}
               </div>
             )}
           </div>
 
-          {!isFriend ? (
+          {isBlocked ? (
+            <div className="rounded-3xl border border-red-500/30 bg-[#16181D] px-6 py-16 text-center">
+              <Ban className="mx-auto mb-3 h-10 w-10 text-red-400" />
+              <h2 className="text-base font-bold text-white">Você bloqueou este usuário</h2>
+              <p className="mx-auto mt-1 max-w-md text-sm text-zinc-400">
+                Os comentários, atividades e biblioteca de {profile.display_name} estão
+                ocultos para você.
+              </p>
+              <button
+                type="button"
+                disabled={unblockUser.isPending}
+                onClick={() => unblockUser.mutate(profile.id)}
+                className="mt-5 inline-flex items-center gap-1.5 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-4 py-2 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
+              >
+                <ShieldCheck className="h-4 w-4" />
+                Desbloquear usuário
+              </button>
+            </div>
+          ) : !isFriend ? (
             <div className="rounded-3xl border border-[#232630] bg-[#16181D] px-6 py-16 text-center">
               <Lock className="mx-auto mb-3 h-10 w-10 text-zinc-500" />
               <h2 className="text-base font-bold text-white">Biblioteca privada para amigos</h2>
@@ -353,6 +429,14 @@ export default function AmigoProfilePage({
               )}
             </>
           )}
+
+          <ReportModal
+            open={reportOpen}
+            onClose={() => setReportOpen(false)}
+            targetType="user"
+            targetUserId={profile.id}
+            targetLabel={`${profile.display_name} (@${profile.username})`}
+          />
         </div>
       )}
     </AppShell>

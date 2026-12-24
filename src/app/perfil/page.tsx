@@ -6,10 +6,12 @@ import { useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   Award,
+  Ban,
   BarChart3,
   Bell,
   Clock,
   Download,
+  ExternalLink,
   Film,
   Heart,
   History,
@@ -18,14 +20,22 @@ import {
   LogOut,
   RefreshCw,
   Save,
+  Shield,
   Tag,
+  Trash2,
   Tv,
   Upload,
   User,
 } from "lucide-react";
 import { getTmdbImageUrl } from "@/lib/tmdb";
 import { computeUserBadges } from "@/lib/badges";
-import { useFriendships, useMyProfile, useUpdateProfile } from "@/lib/queries/useSocial";
+import {
+  useBlockedUsers,
+  useFriendships,
+  useMyProfile,
+  useUnblockUser,
+  useUpdateProfile,
+} from "@/lib/queries/useSocial";
 import { AppShell } from "@/components/AppShell";
 import { createClient } from "@/lib/supabase/client";
 import {
@@ -52,6 +62,8 @@ export default function PerfilPage() {
   const { data: movies = [] } = useUserMovies();
   const { data: myProfile } = useMyProfile();
   const { data: friendships = [] } = useFriendships();
+  const { data: blockedUsers = [] } = useBlockedUsers();
+  const unblockUser = useUnblockUser();
   const updateProfile = useUpdateProfile();
 
   // Public profile editor state
@@ -300,7 +312,7 @@ export default function PerfilPage() {
   function handleExportBackup() {
     const payload = {
       exportedAt: new Date().toISOString(),
-      app: "MyTVTime",
+      app: "Watchly",
       shows,
       watchedEpisodes: episodes,
       movies,
@@ -311,7 +323,7 @@ export default function PerfilPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `mytvtime-backup-${new Date().toISOString().slice(0, 10)}.json`;
+    a.download = `watchly-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
   }
@@ -488,7 +500,7 @@ export default function PerfilPage() {
 
       setNotifStatus("Alertas ativados! Você será avisado quando houver estreias no dia.");
       try {
-        new Notification("MyTVTime — Alertas ativados", {
+        new Notification("Watchly — Alertas ativados", {
           body: "Avisaremos quando um novo episódio ou filme da sua lista estrear!",
           icon: "/icon-192.png",
         });
@@ -1018,6 +1030,81 @@ export default function PerfilPage() {
           </section>
         )}
       </div>
+
+      {/* Blocked Users */}
+      {blockedUsers.length > 0 && (
+        <section className="mt-6 rounded-3xl border border-[#232630] bg-[#16181D] p-6">
+          <div className="mb-4 flex items-center gap-2">
+            <Ban className="h-4 w-4 text-red-400" />
+            <h2 className="text-base font-bold text-white">
+              Usuários Bloqueados ({blockedUsers.length})
+            </h2>
+          </div>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {blockedUsers.map((entry) => (
+              <div
+                key={entry.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[#262A34] bg-[#0E0F12] px-4 py-3"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-sm font-bold text-white">
+                    {entry.blocked?.display_name || "Usuário"}
+                  </p>
+                  <p className="truncate text-xs text-zinc-400">
+                    @{entry.blocked?.username || "user"}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={unblockUser.isPending}
+                  onClick={() => unblockUser.mutate(entry.blocked_id)}
+                  className="shrink-0 rounded-xl border border-emerald-500/40 bg-emerald-500/10 px-3 py-1.5 text-xs font-bold text-emerald-300 hover:bg-emerald-500/20"
+                >
+                  Desbloquear
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Legal, Attribution & Account Deletion */}
+      <section className="mt-6 rounded-3xl border border-[#232630] bg-[#16181D] p-6">
+        <div className="mb-4 flex items-center gap-2">
+          <Shield className="h-4 w-4 text-[#F5C518]" />
+          <h2 className="text-base font-bold text-white">Legal, Sobre & Conta</h2>
+        </div>
+
+        <div className="flex flex-wrap gap-3 text-xs font-semibold">
+          <Link
+            href="/privacidade"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2E3A] bg-[#0E0F12] px-3.5 py-2 text-zinc-200 hover:border-[#F5C518] hover:text-[#F5C518]"
+          >
+            Política de Privacidade
+            <ExternalLink className="h-3 w-3" />
+          </Link>
+          <Link
+            href="/termos"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-[#2A2E3A] bg-[#0E0F12] px-3.5 py-2 text-zinc-200 hover:border-[#F5C518] hover:text-[#F5C518]"
+          >
+            Termos de Uso
+            <ExternalLink className="h-3 w-3" />
+          </Link>
+          {user && (
+            <Link
+              href="/excluir-conta"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-red-500/30 bg-red-500/10 px-3.5 py-2 text-red-300 hover:bg-red-500/20"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Excluir minha conta
+            </Link>
+          )}
+        </div>
+
+        <p className="mt-4 border-t border-[#232630] pt-4 text-xs text-zinc-500">
+          Este produto usa a API do TMDB, mas não é endossado ou certificado pelo TMDB.
+        </p>
+      </section>
     </AppShell>
   );
 }

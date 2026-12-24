@@ -1,4 +1,4 @@
-const CACHE_NAME = "mytvtime-v2";
+const CACHE_NAME = "watchly-v3";
 
 self.addEventListener("install", () => {
   self.skipWaiting();
@@ -25,7 +25,7 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("push", (event) => {
   if (!event.data) return;
-  let data = { title: "MyTVTime", body: "Novo lançamento hoje!", url: "/calendario" };
+  let data = { title: "Watchly", body: "Novo lançamento hoje!", url: "/calendario" };
   try {
     data = { ...data, ...event.data.json() };
   } catch {
