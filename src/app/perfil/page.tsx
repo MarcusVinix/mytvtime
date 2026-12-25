@@ -37,7 +37,9 @@ import {
   useUpdateProfile,
 } from "@/lib/queries/useSocial";
 import { AppShell } from "@/components/AppShell";
+import { SupportCard } from "@/components/SupportCard";
 import { createClient } from "@/lib/supabase/client";
+import { useMySubscription } from "@/lib/queries/usePlan";
 import {
   LIBRARY_KEYS,
   useCurrentUser,
@@ -65,6 +67,7 @@ export default function PerfilPage() {
   const { data: myProfile } = useMyProfile();
   const { data: friendships = [] } = useFriendships();
   const { data: blockedUsers = [] } = useBlockedUsers();
+  const { isPro, proEnforced } = useMySubscription();
   const unblockUser = useUnblockUser();
   const updateProfile = useUpdateProfile();
 
@@ -640,7 +643,22 @@ export default function PerfilPage() {
             <User className="h-7 w-7" />
           </div>
           <div>
-            <h1 className="text-2xl font-extrabold text-white">Meu Perfil</h1>
+            <div className="flex flex-wrap items-center gap-2">
+              <h1 className="text-2xl font-extrabold text-white">Meu Perfil</h1>
+              {isPro ? (
+                <span className="rounded-lg bg-[#F5C518] px-2 py-0.5 text-[11px] font-black text-[#0E0F12]">
+                  PRO
+                </span>
+              ) : !proEnforced ? (
+                <span className="rounded-lg border border-[#2E3340] bg-[#16181D] px-2 py-0.5 text-[11px] font-semibold text-zinc-300">
+                  Gratuito (Acesso Completo)
+                </span>
+              ) : (
+                <span className="rounded-lg border border-[#2E3340] bg-[#16181D] px-2 py-0.5 text-[11px] font-semibold text-zinc-400">
+                  Plano Gratuito
+                </span>
+              )}
+            </div>
             <p className="text-sm text-zinc-400">{user?.email || "Conta local / não autenticado"}</p>
           </div>
         </div>
@@ -1151,6 +1169,9 @@ export default function PerfilPage() {
           </div>
         </section>
       )}
+
+      {/* Optional Web Support Card (hidden in Android TWA by default) */}
+      <SupportCard />
 
       {/* Legal, Attribution & Account Deletion */}
       <section className="mt-6 rounded-3xl border border-[#232630] bg-[#16181D] p-6">

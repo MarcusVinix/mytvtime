@@ -304,3 +304,19 @@ export interface PrivateNote {
   notes: string;
   updated_at: string;
 }
+
+export type PlanTier = "free" | "pro";
+export type SubscriptionStatus = "active" | "canceled" | "past_due" | "trialing";
+export type SubscriptionProvider = "stripe" | "mercadopago" | "google_play" | "manual";
+
+export interface UserSubscription {
+  user_id: string;
+  plan: PlanTier;
+  status: SubscriptionStatus;
+  provider: SubscriptionProvider | null;
+  provider_customer_id: string | null;
+  provider_subscription_id: string | null;
+  current_period_end: string | null;
+  created_at: string;
+  updated_at: string;
+}
