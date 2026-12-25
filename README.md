@@ -85,6 +85,30 @@ Se você perder acesso às contas antigas (TMDB, Supabase, GitHub ou Vercel) ou 
 
 ---
 
+## Segurança & Testes Defensivos
+
+O projeto inclui uma suíte automatizada de regressão defensiva (`scripts/security-check.mjs`) que valida **39 verificações** antes de publicar atualizações:
+
+```powershell
+npm.cmd run build
+npm.cmd run test:security
+```
+
+*(Opcional: para validar contra outra URL local ou de homologação já rodando, defina `BASE_URL`, ex.: `$env:BASE_URL="http://localhost:3000"; npm.cmd run test:security`.)*
+
+O que a suíte verifica:
+- **Autenticação nas APIs (`401`):** `/api/tmdb/*`, `DELETE /api/account/delete` e `POST/DELETE /api/push/subscribe`.
+- **Cron *fail-closed* (`401`):** `/api/cron/releases` exige `Authorization: Bearer <CRON_SECRET>`.
+- **Proteção CSRF (`403`):** bloqueia `Origin` externo e `Sec-Fetch-Site: cross-site` (compatível com proxy/Vercel via `X-Forwarded-Host`/`X-Forwarded-Proto`).
+- **Redirecionamento & Open Redirect:** páginas privadas redirecionam para `/login` e `/auth/callback` bloqueia `//` e `/\`.
+- **Cabeçalhos HTTP:** `HSTS`, `CSP`, `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy` e `Permissions-Policy`.
+- **Rotas públicas Google Play (`200`):** `/privacidade`, `/termos`, `/excluir-conta` e `/.well-known/assetlinks.json`.
+- **Sanitização & Rate Limit:** filtro PostgREST `.or()`, validação hex/UUID, allowlists em `/api/tmdb/discover` e bloqueio de excesso em `checkRateLimit`.
+
+> **Supabase RLS:** todas as 13 tabelas públicas possuem Row Level Security (`to authenticated` + `(select auth.uid())`), notas privadas isoladas em `user_private_notes`, pedidos de amizade bloqueados entre usuários com `user_blocks` e `EXECUTE` revogado em `rls_auto_enable()`. Recomendado também manter **Leaked Password Protection** ativada em *Supabase → Authentication → Attack Protection / Password Security*.
+
+---
+
 ## Parametrização de Cache (`.env`)
 
 Todos os tempos de cache podem ser ajustados via variáveis de ambiente (no `.env.local` ou na **Vercel → Environment Variables**). Caso não sejam informadas, o aplicativo usa automaticamente os valores padrão abaixo (em **segundos**, definidos em `src/lib/cache.ts`):
