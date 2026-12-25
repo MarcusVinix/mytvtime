@@ -6,6 +6,7 @@ import { CLIENT_CACHE_MS } from "@/lib/cache";
 import type {
   CustomList,
   MovieStatus,
+  PrivateNote,
   ReactionType,
   ShowStatus,
   TmdbEpisode,
@@ -21,6 +22,7 @@ export const LIBRARY_KEYS = {
   shows: ["library", "shows"] as const,
   episodes: ["library", "episodes"] as const,
   movies: ["library", "movies"] as const,
+  notes: ["library", "privateNotes"] as const,
   lists: ["library", "lists"] as const,
 };
 
@@ -41,9 +43,15 @@ export function useUserShows() {
   return useQuery({
     queryKey: LIBRARY_KEYS.shows,
     queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [] as UserShow[];
+
       const { data, error } = await supabase
         .from("user_shows")
         .select("*")
+        .eq("user_id", user.id)
         .order("updated_at", { ascending: false });
       if (error) throw error;
       return (data || []) as UserShow[];
@@ -56,9 +64,15 @@ export function useWatchedEpisodes() {
   return useQuery({
     queryKey: LIBRARY_KEYS.episodes,
     queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [] as WatchedEpisode[];
+
       const { data, error } = await supabase
         .from("watched_episodes")
         .select("*")
+        .eq("user_id", user.id)
         .order("watched_at", { ascending: false });
       if (error) throw error;
       return (data || []) as WatchedEpisode[];
@@ -71,12 +85,38 @@ export function useUserMovies() {
   return useQuery({
     queryKey: LIBRARY_KEYS.movies,
     queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [] as UserMovie[];
+
       const { data, error } = await supabase
         .from("user_movies")
         .select("*")
+        .eq("user_id", user.id)
         .order("updated_at", { ascending: false });
       if (error) throw error;
       return (data || []) as UserMovie[];
+    },
+  });
+}
+
+export function usePrivateNotes() {
+  const supabase = createClient();
+  return useQuery({
+    queryKey: LIBRARY_KEYS.notes,
+    queryFn: async () => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) return [] as PrivateNote[];
+
+      const { data, error } = await supabase
+        .from("user_private_notes")
+        .select("*")
+        .eq("user_id", user.id);
+      if (error) throw error;
+      return (data || []) as PrivateNote[];
     },
   });
 }
@@ -618,16 +658,57 @@ export function useUpdateShowMeta() {
       };
       resetEpisodes?: boolean;
     }) => {
-      const { error } = await supabase
-        .from("user_shows")
-        .update({ ...patch, updated_at: new Date().toISOString() })
-        .eq("tmdb_id", tmdbId);
-      if (error) throw error;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+
+      const { notes, ...metaPatch } = patch;
+      const now = new Date().toISOString();
+
+      if (Object.keys(metaPatch).length > 0) {
+        const { error } = await supabase
+          .from("user_shows")
+          .update({ ...metaPatch, updated_at: now })
+          .eq("user_id", user.id)
+          .eq("tmdb_id", tmdbId);
+        if (error) throw error;
+      }
+
+      if (notes !== undefined) {
+        const cleanNotes = notes?.trim() || "";
+        if (cleanNotes) {
+          const { error: noteErr } = await supabase.from("user_private_notes").upsert(
+            {
+              user_id: user.id,
+              media_type: "tv",
+              tmdb_id: tmdbId,
+              season_number: 0,
+              episode_number: 0,
+              notes: cleanNotes.slice(0, 2000),
+              updated_at: now,
+            },
+            { onConflict: "user_id,media_type,tmdb_id,season_number,episode_number" }
+          );
+          if (noteErr) throw noteErr;
+        } else {
+          const { error: delNoteErr } = await supabase
+            .from("user_private_notes")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("media_type", "tv")
+            .eq("tmdb_id", tmdbId)
+            .eq("season_number", 0)
+            .eq("episode_number", 0);
+          if (delNoteErr) throw delNoteErr;
+        }
+      }
 
       if (resetEpisodes) {
         const { error: delErr } = await supabase
           .from("watched_episodes")
           .delete()
+          .eq("user_id", user.id)
           .eq("tmdb_show_id", tmdbId);
         if (delErr) throw delErr;
       }
@@ -635,6 +716,7 @@ export function useUpdateShowMeta() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.shows });
       queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.episodes });
+      queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.notes });
     },
   });
 }
@@ -659,16 +741,52 @@ export function useUpdateEpisodeReview() {
       reaction?: ReactionType | null;
       notes?: string | null;
     }) => {
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+
       const { error } = await supabase
         .from("watched_episodes")
-        .update({ rating, reaction, notes })
+        .update({ rating, reaction })
+        .eq("user_id", user.id)
         .eq("tmdb_show_id", tmdbShowId)
         .eq("season_number", seasonNumber)
         .eq("episode_number", episodeNumber);
       if (error) throw error;
+
+      if (notes !== undefined) {
+        const cleanNotes = notes?.trim() || "";
+        if (cleanNotes) {
+          const { error: noteErr } = await supabase.from("user_private_notes").upsert(
+            {
+              user_id: user.id,
+              media_type: "episode",
+              tmdb_id: tmdbShowId,
+              season_number: seasonNumber,
+              episode_number: episodeNumber,
+              notes: cleanNotes.slice(0, 2000),
+              updated_at: new Date().toISOString(),
+            },
+            { onConflict: "user_id,media_type,tmdb_id,season_number,episode_number" }
+          );
+          if (noteErr) throw noteErr;
+        } else {
+          const { error: delNoteErr } = await supabase
+            .from("user_private_notes")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("media_type", "episode")
+            .eq("tmdb_id", tmdbShowId)
+            .eq("season_number", seasonNumber)
+            .eq("episode_number", episodeNumber);
+          if (delNoteErr) throw delNoteErr;
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.episodes });
+      queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.notes });
     },
   });
 }
@@ -692,14 +810,55 @@ export function useUpdateMovieMeta() {
         genres?: string[];
       };
     }) => {
-      const { error } = await supabase
-        .from("user_movies")
-        .update({ ...patch, updated_at: new Date().toISOString() })
-        .eq("tmdb_id", tmdbId);
-      if (error) throw error;
+      const {
+        data: { user },
+      } = await supabase.auth.getUser();
+      if (!user) throw new Error("Usuário não autenticado");
+
+      const { notes, ...metaPatch } = patch;
+      const now = new Date().toISOString();
+
+      if (Object.keys(metaPatch).length > 0) {
+        const { error } = await supabase
+          .from("user_movies")
+          .update({ ...metaPatch, updated_at: now })
+          .eq("user_id", user.id)
+          .eq("tmdb_id", tmdbId);
+        if (error) throw error;
+      }
+
+      if (notes !== undefined) {
+        const cleanNotes = notes?.trim() || "";
+        if (cleanNotes) {
+          const { error: noteErr } = await supabase.from("user_private_notes").upsert(
+            {
+              user_id: user.id,
+              media_type: "movie",
+              tmdb_id: tmdbId,
+              season_number: 0,
+              episode_number: 0,
+              notes: cleanNotes.slice(0, 2000),
+              updated_at: now,
+            },
+            { onConflict: "user_id,media_type,tmdb_id,season_number,episode_number" }
+          );
+          if (noteErr) throw noteErr;
+        } else {
+          const { error: delNoteErr } = await supabase
+            .from("user_private_notes")
+            .delete()
+            .eq("user_id", user.id)
+            .eq("media_type", "movie")
+            .eq("tmdb_id", tmdbId)
+            .eq("season_number", 0)
+            .eq("episode_number", 0);
+          if (delNoteErr) throw delNoteErr;
+        }
+      }
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.movies });
+      queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.notes });
     },
   });
 }

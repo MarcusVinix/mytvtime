@@ -41,12 +41,13 @@ import { createClient } from "@/lib/supabase/client";
 import {
   LIBRARY_KEYS,
   useCurrentUser,
+  usePrivateNotes,
   useUserMovies,
   useUserShows,
   useWatchedEpisodes,
 } from "@/lib/queries/useLibrary";
 import { formatEpisodeCode, formatWatchTime } from "@/lib/dates";
-import type { UserMovie, UserShow, WatchedEpisode } from "@/types";
+import type { PrivateNote, UserMovie, UserShow, WatchedEpisode } from "@/types";
 
 const NOTIF_ENABLED_KEY = "mytvtime_notif_enabled";
 
@@ -60,6 +61,7 @@ export default function PerfilPage() {
   const { data: shows = [] } = useUserShows();
   const { data: episodes = [] } = useWatchedEpisodes();
   const { data: movies = [] } = useUserMovies();
+  const { data: privateNotes = [] } = usePrivateNotes();
   const { data: myProfile } = useMyProfile();
   const { data: friendships = [] } = useFriendships();
   const { data: blockedUsers = [] } = useBlockedUsers();
@@ -316,6 +318,7 @@ export default function PerfilPage() {
       shows,
       watchedEpisodes: episodes,
       movies,
+      privateNotes,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], {
       type: "application/json",
@@ -340,11 +343,21 @@ export default function PerfilPage() {
         shows?: Partial<UserShow>[];
         watchedEpisodes?: Partial<WatchedEpisode>[];
         movies?: Partial<UserMovie>[];
+        privateNotes?: Partial<PrivateNote>[];
       };
 
       let showsCount = 0;
       let epsCount = 0;
       let moviesCount = 0;
+      const legacyNotes: {
+        user_id: string;
+        media_type: "tv" | "movie" | "episode";
+        tmdb_id: number;
+        season_number: number;
+        episode_number: number;
+        notes: string;
+        updated_at: string;
+      }[] = [];
 
       if (Array.isArray(parsed.shows) && parsed.shows.length > 0) {
         const rows = parsed.shows
@@ -369,6 +382,19 @@ export default function PerfilPage() {
           if (error) throw error;
           showsCount = rows.length;
         }
+        for (const s of parsed.shows) {
+          if (s.tmdb_id && s.notes?.trim()) {
+            legacyNotes.push({
+              user_id: user.id,
+              media_type: "tv",
+              tmdb_id: s.tmdb_id,
+              season_number: 0,
+              episode_number: 0,
+              notes: s.notes.trim().slice(0, 2000),
+              updated_at: s.updated_at || new Date().toISOString(),
+            });
+          }
+        }
       }
 
       if (Array.isArray(parsed.watchedEpisodes) && parsed.watchedEpisodes.length > 0) {
@@ -389,6 +415,24 @@ export default function PerfilPage() {
             .upsert(rows, { onConflict: "user_id,tmdb_show_id,season_number,episode_number" });
           if (error) throw error;
           epsCount = rows.length;
+        }
+        for (const ep of parsed.watchedEpisodes) {
+          if (
+            ep.tmdb_show_id &&
+            ep.season_number != null &&
+            ep.episode_number != null &&
+            ep.notes?.trim()
+          ) {
+            legacyNotes.push({
+              user_id: user.id,
+              media_type: "episode",
+              tmdb_id: ep.tmdb_show_id,
+              season_number: ep.season_number,
+              episode_number: ep.episode_number,
+              notes: ep.notes.trim().slice(0, 2000),
+              updated_at: ep.watched_at || new Date().toISOString(),
+            });
+          }
         }
       }
 
@@ -415,9 +459,49 @@ export default function PerfilPage() {
           if (error) throw error;
           moviesCount = rows.length;
         }
+        for (const m of parsed.movies) {
+          if (m.tmdb_id && m.notes?.trim()) {
+            legacyNotes.push({
+              user_id: user.id,
+              media_type: "movie",
+              tmdb_id: m.tmdb_id,
+              season_number: 0,
+              episode_number: 0,
+              notes: m.notes.trim().slice(0, 2000),
+              updated_at: m.updated_at || new Date().toISOString(),
+            });
+          }
+        }
+      }
+
+      const incomingNotes = [
+        ...legacyNotes,
+        ...(Array.isArray(parsed.privateNotes)
+          ? parsed.privateNotes
+              .filter((n) => n.media_type && n.tmdb_id && n.notes?.trim())
+              .map((n) => ({
+                user_id: user.id,
+                media_type: n.media_type!,
+                tmdb_id: n.tmdb_id!,
+                season_number: n.season_number ?? 0,
+                episode_number: n.episode_number ?? 0,
+                notes: n.notes!.trim().slice(0, 2000),
+                updated_at: n.updated_at || new Date().toISOString(),
+              }))
+          : []),
+      ];
+
+      if (incomingNotes.length > 0) {
+        const { error: noteErr } = await supabase
+          .from("user_private_notes")
+          .upsert(incomingNotes, {
+            onConflict: "user_id,media_type,tmdb_id,season_number,episode_number",
+          });
+        if (noteErr) throw noteErr;
       }
 
       queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.shows });
+      queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.notes });
       queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.episodes });
       queryClient.invalidateQueries({ queryKey: LIBRARY_KEYS.movies });
       setImportFeedback(

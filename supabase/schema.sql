@@ -18,7 +18,6 @@ create table if not exists public.user_shows (
   next_episode_date date,
   rating smallint check (rating is null or (rating >= 1 and rating <= 5)),
   reaction text,
-  notes text,
   is_favorite boolean not null default false,
   rewatch_count integer not null default 0,
   genres text[] not null default '{}',
@@ -37,7 +36,6 @@ create table if not exists public.watched_episodes (
   runtime_minutes integer not null default 45,
   rating smallint check (rating is null or (rating >= 1 and rating <= 5)),
   reaction text,
-  notes text,
   watched_at timestamptz not null default now(),
   unique (user_id, tmdb_show_id, season_number, episode_number)
 );
@@ -55,7 +53,6 @@ create table if not exists public.user_movies (
   runtime_minutes integer not null default 110,
   rating smallint check (rating is null or (rating >= 1 and rating <= 5)),
   reaction text,
-  notes text,
   is_favorite boolean not null default false,
   rewatch_count integer not null default 0,
   genres text[] not null default '{}',
@@ -252,3 +249,27 @@ create policy "Users insert own reports"
   on public.content_reports for insert
   to authenticated
   with check ((select auth.uid()) = reporter_id and status = 'open');
+
+-- 8. Fase 6: Notas Privadas isoladas + Bloqueio em Amizades + Validação Hex
+create table if not exists public.user_private_notes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  media_type text not null check (media_type in ('tv', 'movie', 'episode')),
+  tmdb_id integer not null,
+  season_number integer not null default 0,
+  episode_number integer not null default 0,
+  notes text not null check (char_length(trim(notes)) between 1 and 2000),
+  updated_at timestamptz not null default now(),
+  unique (user_id, media_type, tmdb_id, season_number, episode_number)
+);
+
+create index if not exists idx_user_private_notes_user on public.user_private_notes(user_id);
+
+alter table public.user_private_notes enable row level security;
+
+drop policy if exists "Users manage own private notes" on public.user_private_notes;
+create policy "Users manage own private notes"
+  on public.user_private_notes for all
+  to authenticated
+  using ((select auth.uid()) = user_id)
+  with check ((select auth.uid()) = user_id);

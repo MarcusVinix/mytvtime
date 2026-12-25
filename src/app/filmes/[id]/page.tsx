@@ -19,6 +19,7 @@ import { CastSection, RecommendationsSection, TrailerButton } from "@/components
 import { MediaReviewCard } from "@/components/ReviewControls";
 import { CommentsSection } from "@/components/CommentsSection";
 import {
+  usePrivateNotes,
   useRemoveMovie,
   useUpdateMovieMeta,
   useUpsertMovie,
@@ -46,6 +47,7 @@ export default function MovieDetailPage({
   });
 
   const { data: userMovies = [] } = useUserMovies();
+  const { data: privateNotes = [] } = usePrivateNotes();
   const upsertMovie = useUpsertMovie();
   const updateMovieMeta = useUpdateMovieMeta();
   const removeMovie = useRemoveMovie();
@@ -53,6 +55,12 @@ export default function MovieDetailPage({
   const savedMovie = useMemo(
     () => userMovies.find((m) => m.tmdb_id === tmdbId),
     [userMovies, tmdbId]
+  );
+
+  const movieNote = useMemo(
+    () =>
+      privateNotes.find((n) => n.media_type === "movie" && n.tmdb_id === tmdbId)?.notes || "",
+    [privateNotes, tmdbId]
   );
 
   const providers = movie?.["watch/providers"]?.results?.BR?.flatrate || [];
@@ -214,7 +222,7 @@ export default function MovieDetailPage({
           <MediaReviewCard
             rating={savedMovie.rating}
             reaction={savedMovie.reaction}
-            notes={savedMovie.notes}
+            notes={movieNote}
             isFavorite={savedMovie.is_favorite}
             rewatchCount={savedMovie.rewatch_count || 0}
             saving={updateMovieMeta.isPending}

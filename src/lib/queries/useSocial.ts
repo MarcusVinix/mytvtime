@@ -118,6 +118,9 @@ export function useUpdateProfile() {
         cleanPatch.bio = patch.bio?.trim().slice(0, 200) || null;
       }
       if (patch.avatar_color !== undefined) {
+        if (!/^#[0-9A-Fa-f]{6}$/.test(patch.avatar_color)) {
+          throw new Error("Cor de avatar inválida.");
+        }
         cleanPatch.avatar_color = patch.avatar_color;
       }
 
@@ -144,13 +147,17 @@ export function useUpdateProfile() {
 
 export function useSearchProfiles(query: string) {
   const supabase = createClient();
-  const trimmed = query.trim().replace(/^@/, "");
+  const safe = query
+    .trim()
+    .replace(/^@/, "")
+    .replace(/[,().%*\\]/g, "")
+    .trim();
 
   return useQuery({
-    queryKey: SOCIAL_KEYS.searchProfiles(trimmed),
-    enabled: trimmed.length >= 2,
+    queryKey: SOCIAL_KEYS.searchProfiles(safe),
+    enabled: safe.length >= 2,
     queryFn: async () => {
-      const pattern = `%${trimmed}%`;
+      const pattern = `%${safe}%`;
       const { data, error } = await supabase
         .from("profiles")
         .select("*")
@@ -644,6 +651,9 @@ export function useBlockUser() {
 
   return useMutation({
     mutationFn: async (blockedId: string) => {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(blockedId)) {
+        throw new Error("ID de usuário inválido.");
+      }
       const {
         data: { user },
       } = await supabase.auth.getUser();
@@ -681,6 +691,9 @@ export function useUnblockUser() {
 
   return useMutation({
     mutationFn: async (blockedId: string) => {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(blockedId)) {
+        throw new Error("ID de usuário inválido.");
+      }
       const {
         data: { user },
       } = await supabase.auth.getUser();

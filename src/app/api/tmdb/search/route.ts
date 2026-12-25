@@ -4,7 +4,7 @@ import { SERVER_CACHE } from "@/lib/cache";
 import type { TmdbMediaItem } from "@/types";
 
 export async function GET(request: NextRequest) {
-  const query = request.nextUrl.searchParams.get("q")?.trim();
+  const query = request.nextUrl.searchParams.get("q")?.trim().slice(0, 100);
   const rawPage = Number(request.nextUrl.searchParams.get("page") || "1");
   const page = Number.isFinite(rawPage) ? Math.min(500, Math.max(1, Math.floor(rawPage))) : 1;
 

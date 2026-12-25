@@ -1,6 +1,7 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { isSupabaseConfigured } from "@/lib/env";
+import { checkRateLimit } from "@/lib/rateLimit";
 
 export async function middleware(request: NextRequest) {
   if (!isSupabaseConfigured()) {
@@ -40,6 +41,16 @@ export async function middleware(request: NextRequest) {
   if (pathname.startsWith("/api/tmdb/")) {
     if (!user) {
       return NextResponse.json({ error: "Não autenticado" }, { status: 401 });
+    }
+    const rl = checkRateLimit(`tmdb:${user.id}`, 120, 60_000);
+    if (!rl.allowed) {
+      return NextResponse.json(
+        { error: "Muitas requisições. Aguarde um instante." },
+        {
+          status: 429,
+          headers: { "Retry-After": String(rl.retryAfterSeconds) },
+        }
+      );
     }
     return supabaseResponse;
   }

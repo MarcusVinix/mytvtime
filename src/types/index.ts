@@ -293,3 +293,14 @@ export interface UserBlock {
   created_at: string;
   blocked?: UserProfile;
 }
+
+export interface PrivateNote {
+  id: string;
+  user_id: string;
+  media_type: "tv" | "movie" | "episode";
+  tmdb_id: number;
+  season_number: number;
+  episode_number: number;
+  notes: string;
+  updated_at: string;
+}

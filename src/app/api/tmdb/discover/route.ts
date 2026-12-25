@@ -3,13 +3,27 @@ import { tmdbFetch } from "@/lib/tmdb";
 import { SERVER_CACHE } from "@/lib/cache";
 import type { TmdbMediaItem } from "@/types";
 
+const ALLOWED_ORIGINS = new Set(["", "dorama", "ko", "ja", "zh"]);
+const ALLOWED_SORTS = new Set([
+  "popularity.desc",
+  "vote_average.desc",
+  "release_date.desc",
+  "release_date.asc",
+]);
+
 export async function GET(request: NextRequest) {
   const sp = request.nextUrl.searchParams;
   const type = sp.get("type") === "movie" ? "movie" : "tv";
-  const provider = sp.get("provider") || "";
-  const genre = sp.get("genre") || "";
-  const origin = sp.get("origin") || ""; // dorama | ko | ja | zh
-  const sort = sp.get("sort") || "popularity.desc";
+  const rawProvider = sp.get("provider")?.trim() || "";
+  const rawGenre = sp.get("genre")?.trim() || "";
+  const rawOrigin = sp.get("origin")?.trim() || "";
+  const rawSort = sp.get("sort")?.trim() || "popularity.desc";
+
+  const provider = /^\d{1,5}$/.test(rawProvider) ? rawProvider : "";
+  const genre = /^\d{1,6}$/.test(rawGenre) ? rawGenre : "";
+  const origin = ALLOWED_ORIGINS.has(rawOrigin) ? rawOrigin : "";
+  const sort = ALLOWED_SORTS.has(rawSort) ? rawSort : "popularity.desc";
+
   const rawPage = Number(sp.get("page") || "1");
   const page = Number.isFinite(rawPage) ? Math.min(500, Math.max(1, Math.floor(rawPage))) : 1;
 

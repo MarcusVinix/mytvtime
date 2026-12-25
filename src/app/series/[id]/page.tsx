@@ -24,6 +24,7 @@ import { EpisodeReviewButton, MediaReviewCard } from "@/components/ReviewControl
 import { CommentsSection, EpisodeCommentsButton } from "@/components/CommentsSection";
 import {
   useMarkEpisodesUpTo,
+  usePrivateNotes,
   useRemoveShow,
   useToggleEpisode,
   useToggleSeason,
@@ -46,6 +47,7 @@ function SeasonAccordion({
   episodeCount,
   isInLibrary,
   watchedMap,
+  episodeNotesMap,
   defaultOpen,
   onEnsureInLibrary,
 }: {
@@ -55,6 +57,7 @@ function SeasonAccordion({
   episodeCount: number;
   isInLibrary: boolean;
   watchedMap: Map<string, WatchedEpisode>;
+  episodeNotesMap: Map<string, string>;
   defaultOpen: boolean;
   onEnsureInLibrary: () => Promise<void>;
 }) {
@@ -229,7 +232,7 @@ function SeasonAccordion({
                         episodeLabel={`${formatEpisodeCode(ep.season_number, ep.episode_number)} · ${ep.name}`}
                         rating={watchedRecord?.rating}
                         reaction={watchedRecord?.reaction}
-                        notes={watchedRecord?.notes}
+                        notes={episodeNotesMap.get(`${ep.season_number}-${ep.episode_number}`) ?? ""}
                         onSave={(patch) =>
                           updateEpisodeReview.mutate({
                             tmdbShowId,
@@ -296,6 +299,7 @@ export default function ShowDetailPage({
 
   const { data: userShows = [] } = useUserShows();
   const { data: watchedEpisodes = [] } = useWatchedEpisodes();
+  const { data: privateNotes = [] } = usePrivateNotes();
   const upsertShow = useUpsertShow();
   const updateStatus = useUpdateShowStatus();
   const updateShowMeta = useUpdateShowMeta();
@@ -305,6 +309,22 @@ export default function ShowDetailPage({
     () => userShows.find((s) => s.tmdb_id === tmdbId),
     [userShows, tmdbId]
   );
+
+  const showNote = useMemo(
+    () =>
+      privateNotes.find((n) => n.media_type === "tv" && n.tmdb_id === tmdbId)?.notes || "",
+    [privateNotes, tmdbId]
+  );
+
+  const episodeNotesMap = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const n of privateNotes) {
+      if (n.media_type === "episode" && n.tmdb_id === tmdbId) {
+        map.set(`${n.season_number}-${n.episode_number}`, n.notes);
+      }
+    }
+    return map;
+  }, [privateNotes, tmdbId]);
 
   const watchedMap = useMemo(() => {
     const map = new Map<string, WatchedEpisode>();
@@ -502,7 +522,7 @@ export default function ShowDetailPage({
             <MediaReviewCard
               rating={savedShow.rating}
               reaction={savedShow.reaction}
-              notes={savedShow.notes}
+              notes={showNote}
               isFavorite={savedShow.is_favorite}
               rewatchCount={savedShow.rewatch_count || 0}
               isShow
@@ -546,6 +566,7 @@ export default function ShowDetailPage({
                   episodeCount={season.episode_count}
                   isInLibrary={Boolean(savedShow)}
                   watchedMap={watchedMap}
+                  episodeNotesMap={episodeNotesMap}
                   defaultOpen={index === 0}
                   onEnsureInLibrary={ensureInLibrary}
                 />
